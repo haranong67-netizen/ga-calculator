@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เครื่องคำนวณอายุครรภ์ (GA Calculator)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-6 rounded-2xl shadow-lg max-w-md w-full">
+        <h2 class="text-2xl font-bold text-center text-blue-600 mb-6">คำนวณอายุครรภ์ (GA)</h2>
+        
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-1">เลือกวิธีคำนวณ:</label>
+            <select id="calcMethod" class="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-400 outline-none" onchange="toggleFields()">
+                <option value="lmp">จากวันแรกของประจำเดือนครั้งสุดท้าย (LMP)</option>
+                <option value="us">จากผลอัลตราซาวด์ (Ultrasound)</option>
+            </select>
+        </div>
+
+        <div id="lmpForm" class="mb-4">
+            <label class="block text-sm font-medium text-gray-700 mb-1">วันแรกของ LMP:</label>
+            <input type="date" id="lmpDate" class="w-full p-2 border rounded-lg" onchange="calculateGA()">
+        </div>
+
+        <div id="usForm" class="mb-4 hidden">
+            <label class="block text-sm font-medium text-gray-700 mb-1">วันที่ทำอัลตราซาวด์:</label>
+            <input type="date" id="usDate" class="w-full p-2 border rounded-lg mb-2" onchange="calculateGA()">
+            
+            <label class="block text-sm font-medium text-gray-700 mb-1">อายุครรภ์ ณ วันที่ทำ (GA จาก US):</label>
+            <div class="flex gap-2">
+                <input type="number" id="usWeeks" placeholder="สัปดาห์" class="w-1/2 p-2 border rounded-lg" min="0" oninput="calculateGA()">
+                <input type="number" id="usDays" placeholder="วัน" class="w-1/2 p-2 border rounded-lg" min="0" max="6" oninput="calculateGA()">
+            </div>
+        </div>
+
+        <hr class="my-6 border-gray-200">
+
+        <div class="bg-blue-50 p-4 rounded-xl text-center">
+            <p class="text-sm text-gray-600">อายุครรภ์ปัจจุบัน (Gestational Age)</p>
+            <p id="resultGA" class="text-3xl font-bold text-blue-700 my-1">-</p>
+            <p id="resultEDD" class="text-xs text-gray-500 mt-1">วันกำหนดคลอด (EDD): -</p>
+        </div>
+    </div>
+
+    <script>
+        function toggleFields() {
+            const method = document.getElementById('calcMethod').value;
+            document.getElementById('lmpForm').classList.toggle('hidden', method !== 'lmp');
+            document.getElementById('usForm').classList.toggle('hidden', method !== 'us');
+            calculateGA();
+        }
+
+        function calculateGA() {
+            const method = document.getElementById('calcMethod').value;
+            const today = new Date();
+            today.setHours(0,0,0,0); // Reset เวลาเพื่อความแม่นยำในการลบวัน
+            
+            let totalDays = 0;
+            let edd = new Date();
+
+            if (method === 'lmp') {
+                const lmpInput = document.getElementById('lmpDate').value;
+                if (!lmpInput) return resetResult();
+                
+                const lmpDate = new Date(lmpInput);
+                const diffTime = today - lmpDate;
+                totalDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                
+                // EDD = LMP + 280 วัน
+                edd.setTime(lmpDate.getTime() + (280 * 1000 * 60 * 60 * 24));
+
+            } else {
+                const usInput = document.getElementById('usDate').value;
+                const usWeeks = parseInt(document.getElementById('usWeeks').value) || 0;
+                const usDays = parseInt(document.getElementById('usDays').value) || 0;
+                
+                if (!usInput || (!usWeeks && !usDays)) return resetResult();
+
+                const usDate = new Date(usInput);
+                const diffTime = today - usDate;
+                const daysSinceUS = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                
+                // อายุครรภ์ ณ วันที่ทำ US แปลงเป็นวัน
+                const gaDaysAtUS = (usWeeks * 7) + usDays;
+                
+                // อายุครรภ์ปัจจุบัน = วันที่ผ่านไปแล้ว + อายุครรภ์วันนั้น
+                totalDays = daysSinceUS + gaDaysAtUS;
+
+                // EDD = วันที่ทำ US + (280 - อายุครรภ์ ณ วันนั้น)
+                const daysToEDD = 280 - gaDaysAtUS;
+                edd.setTime(usDate.getTime() + (daysToEDD * 1000 * 60 * 60 * 24));
+            }
+
+            if (totalDays < 0) {
+                document.getElementById('resultGA').innerText = "ยังไม่ถึงกำหนดลบ";
+                document.getElementById('resultEDD').innerText = "วันกำหนดคลอด (EDD): -";
+                return;
+            }
+
+            const weeks = Math.floor(totalDays / 7);
+            const days = totalDays % 7;
+
+            document.getElementById('resultGA').innerText = `${weeks} wk + ${days} d`;
+            document.getElementById('resultEDD').innerText = `วันกำหนดคลอด (EDD): ${edd.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+        }
+
+        function resetResult() {
+            document.getElementById('resultGA').innerText = "-";
+            document.getElementById('resultEDD').innerText = "วันกำหนดคลอด (EDD): -";
+        }
+    </script>
+</body>
+</html>
